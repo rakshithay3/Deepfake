@@ -1,851 +1,462 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Multimodal Deepfake Detector - Image, Video & Audio</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Deepfake Detector — Demo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg,#ffe1f0 0%,#e7c6ff 50%,#d5b8ff 100%);
+    color:#2c2c3a;
+    min-height:100vh;
+    padding:20px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .container{max-width:1200px;margin:0 auto}
+  header{text-align:center;margin-bottom:28px}
+  header h1{font-size:2.6rem;color:#3c2a4a;font-weight:800;text-shadow:2px 2px 6px rgba(0,0,0,.12)}
+  header p{opacity:.9;margin-top:6px}
 
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
+  .tabs{display:flex;justify-content:center;gap:10px;margin-bottom:18px}
+  .tab{padding:10px 26px;border-radius:20px;border:none;background:#ffffffcc;cursor:pointer;backdrop-filter:blur(4px)}
+  .tab.active{background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.12);color:#6b2fa0}
 
-        .container {
-            max-width: 1600px;
-            margin: 0 auto;
-        }
+  .format-bar{background:#ffffffcc;padding:12px;width:72%;margin:0 auto 22px auto;text-align:center;border-radius:12px}
 
-        header {
-            text-align: center;
-            color: white;
-            margin-bottom: 40px;
-            animation: fadeInDown 0.8s ease;
-        }
+  .main{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+  .card{width:520px;background:#fff;padding:24px;border-radius:16px;box-shadow:0 20px 48px rgba(0,0,0,.12)}
+  .upload-area{border:3px dashed #c29bff;border-radius:12px;padding:36px;text-align:center;background:#ffffffdd;transition:all .18s}
+  .upload-area.dragover{border-color:#7d4bff;transform:translateY(-4px);background:#ffffffee}
+  .upload-icon img{width:72px;margin-bottom:14px}
+  .hint{margin-top:12px;font-size:.95rem;color:#444}
 
-        header h1 {
-            font-size: 3em;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        }
+  .btn{display:inline-block;background:linear-gradient(135deg,#a9c9ff 0%,#ffbbec 100%);color:#fff;border:none;padding:12px 28px;border-radius:28px;cursor:pointer;margin-top:16px;box-shadow:0 10px 22px rgba(0,0,0,.15)}
+  .btn.full{width:100%}
 
-        .format-badges {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            margin-top: 20px;
-            flex-wrap: wrap;
-        }
+  .preview-container{margin-top:18px;border-radius:12px;overflow:hidden;background:#fafafa;padding:12px}
+  .preview-image,.preview-video,.preview-audio{width:100%;border-radius:10px;display:block}
 
-        .badge {
-            background: rgba(255,255,255,0.2);
-            padding: 10px 20px;
-            border-radius: 20px;
-            font-size: 0.9em;
-        }
+  /* Loading overlay */
+  .overlay{position:fixed;inset:0;background:rgba(20,16,28,0.45);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);z-index:80;opacity:0;pointer-events:none;transition:opacity .18s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .loader-box{background:linear-gradient(180deg,#ffffff, #f7f7ff);padding:22px;border-radius:12px;display:flex;gap:16px;align-items:center;box-shadow:0 18px 40px rgba(0,0,0,.2)}
+  .spinner{width:56px;height:56px;border-radius:50%;border:6px solid rgba(0,0,0,.08);border-top-color:#6b2fa0;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 
-        .tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 30px;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
+  .loader-text{font-weight:600}
+  .subtext{font-size:.9rem;color:#555;margin-top:6px}
 
-        .tab {
-            background: rgba(255,255,255,0.2);
-            color: white;
-            border: none;
-            padding: 15px 30px;
-            border-radius: 25px;
-            font-size: 1.1em;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
+  /* Result card */
+  .result-header{padding:20px;border-radius:12px;color:#fff;text-align:center;margin-bottom:12px}
+  .result-header.real{background:linear-gradient(135deg,#41d677,#2ba85c)}
+  .result-header.fake{background:linear-gradient(135deg,#ff6b89,#e63950)}
+  .result-body{padding:12px;background:#fff;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+  .stat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #efefef;font-size:.95rem}
+  .stat-row:last-child{border-bottom:none}
+  .danger{color:#b00020;font-weight:700}
 
-        .tab:hover {
-            background: rgba(255,255,255,0.3);
-            transform: translateY(-2px);
-        }
+  .segments{margin-top:10px}
+  .segment{background:#fff1f4;padding:8px;border-radius:8px;margin-bottom:8px;font-size:.9rem}
 
-        .tab.active {
-            background: white;
-            color: #667eea;
-        }
+  /* Error toast */
+  .toast{position:fixed;right:18px;bottom:18px;background:#ffefef;color:#7b1d1d;padding:12px 16px;border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.18);z-index:90;display:flex;gap:10px;align-items:center}
+  .toast.hidden{display:none}
 
-        .main-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
-        }
-
-        .card {
-            background: white;
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-        }
-
-        .upload-area {
-            border: 3px dashed #667eea;
-            border-radius: 15px;
-            padding: 60px 20px;
-            margin: 20px 0;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-            text-align: center;
-        }
-
-        .upload-area:hover {
-            border-color: #764ba2;
-            background: linear-gradient(135deg, #e0e7ff 0%, #d4d9f5 100%);
-            transform: translateY(-5px);
-        }
-
-        .upload-icon {
-            font-size: 4em;
-            margin-bottom: 20px;
-        }
-
-        .btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            padding: 15px 40px;
-            border-radius: 50px;
-            font-size: 1.1em;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        }
-
-        .btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
-        }
-
-        .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .preview-container {
-            margin: 20px 0;
-            border-radius: 15px;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-
-        .preview-image, .preview-video, .preview-audio {
-            max-width: 100%;
-            border-radius: 15px;
-        }
-
-        .results-section {
-            display: none;
-        }
-
-        .results-section.show {
-            display: block;
-            animation: fadeIn 0.5s ease;
-        }
-
-        .result-header {
-            text-align: center;
-            padding: 30px;
-            border-radius: 15px;
-            margin-bottom: 30px;
-            color: white;
-        }
-
-        .result-header.fake {
-            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-        }
-
-        .result-header.real {
-            background: linear-gradient(135deg, #51cf66 0%, #37b24d 100%);
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-
-        .stat-box {
-            text-align: center;
-            padding: 20px;
-            background: rgba(255,255,255,0.2);
-            border-radius: 10px;
-        }
-
-        .stat-box h3 {
-            font-size: 2em;
-            margin-bottom: 5px;
-        }
-
-        .timeline {
-            margin: 20px 0;
-            position: relative;
-            padding: 20px 0;
-        }
-
-        .timeline-segment {
-            background: #f8f9fa;
-            padding: 15px;
-            margin: 10px 0;
-            border-radius: 10px;
-            border-left: 5px solid #ff6b6b;
-        }
-
-        .audio-waveform {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 10px;
-            margin: 20px 0;
-        }
-
-        .feature-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin: 20px 0;
-        }
-
-        .feature-card {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 10px;
-            border-left: 4px solid #667eea;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 40px;
-        }
-
-        .spinner {
-            border: 5px solid #f3f3f3;
-            border-top: 5px solid #667eea;
-            border-radius: 50%;
-            width: 60px;
-            height: 60px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @media (max-width: 768px) {
-            .main-content {
-                grid-template-columns: 1fr;
-            }
-
-            header h1 {
-                font-size: 2em;
-            }
-
-            .stats-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .confidence-bar {
-            background: rgba(255,255,255,0.3);
-            height: 30px;
-            border-radius: 15px;
-            overflow: hidden;
-            margin: 20px 0;
-        }
-
-        .confidence-fill {
-            height: 100%;
-            background: white;
-            transition: width 1s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-        }
-
-        .segment-list {
-            max-height: 300px;
-            overflow-y: auto;
-        }
-
-        .info-box {
-            background: #e3f2fd;
-            border-left: 4px solid #2196f3;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 5px;
-        }
-
-        .warning-box {
-            background: #fff3cd;
-            border-left: 4px solid #ffc107;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 5px;
-        }
-
-        .danger-box {
-            background: #f8d7da;
-            border-left: 4px solid #dc3545;
-            padding: 15px;
-            margin: 20px 0;
-            border-radius: 5px;
-        }
-    </style>
+  /* small screens */
+  @media (max-width:640px){
+    .card{width:100%}
+    .format-bar{width:92%}
+  }
+</style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>🔍 Multimodal Deepfake Detector</h1>
-            <p style="font-size: 1.2em; margin: 10px 0;">Advanced AI Detection for Images, Videos & Audio</p>
-            
-            <div class="format-badges">
-                <div class="badge">📷 Images: JPG, PNG, GIF</div>
-                <div class="badge">🎥 Videos: MP4, AVI, MOV</div>
-                <div class="badge">🎵 Audio: MP3, WAV, OGG</div>
-            </div>
-        </header>
+<div class="container">
+  <header>
+    <h1>Deepfake Detector</h1>
+    <p>Client demo — Analyze images, videos or audio (calls / demo to <code>/api/analyze</code>)</p>
+  </header>
 
-        <div class="tabs">
-            <button class="tab active" onclick="switchTab('image')">📷 Image Detection</button>
-            <button class="tab" onclick="switchTab('video')">🎥 Video Detection</button>
-            <button class="tab" onclick="switchTab('audio')">🎵 Audio Detection</button>
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-type="image">📷 Image</button>
+    <button class="tab" data-type="video">🎥 Video</button>
+    <button class="tab" data-type="audio">🎵 Audio</button>
+  </div>
+
+  <div class="format-bar" id="formatBar">Images: JPG, PNG, GIF</div>
+
+  <div class="main">
+    <!-- Upload + Preview -->
+    <div class="card">
+      <h2>Upload Media</h2>
+
+      <div class="upload-area" id="uploadArea" tabindex="0">
+        <div class="upload-icon"><img src="https://cdn-icons-png.flaticon.com/512/716/716784.png" alt="upload"></div>
+        <h3>Drag & Drop File Here</h3>
+        <p class="hint">or</p>
+        <button class="btn" id="chooseBtn">Choose File</button>
+        <input type="file" id="fileInput" style="display:none" accept="image/*">
+        <p class="hint" id="acceptHint" style="margin-top:12px">Accepts: Images, Videos, Audio</p>
+        <div style="font-size:.85rem;color:#666;margin-top:8px">Max file size: 100 MB</div>
+      </div>
+
+      <div id="previewSection" style="display:none">
+        <div class="preview-container" id="previewContainer">
+          <img id="previewImage" class="preview-image" style="display:none" alt="preview image">
+          <video id="previewVideo" class="preview-video" controls style="display:none"></video>
+          <audio id="previewAudio" class="preview-audio" controls style="display:none"></audio>
         </div>
 
-        <div class="main-content">
-            <!-- Upload Section -->
-            <div class="card">
-                <h2 style="margin-bottom: 20px;">📤 Upload Media</h2>
-                
-                <div class="upload-area" id="uploadArea">
-                    <div class="upload-icon" id="uploadIcon">📁</div>
-                    <h3 id="uploadTitle">Drag & Drop File Here</h3>
-                    <p style="margin: 15px 0;">or</p>
-                    <button class="btn" onclick="document.getElementById('fileInput').click()">
-                        Choose File
-                    </button>
-                    <input type="file" id="fileInput" accept="image/*,video/*,audio/*" style="display: none;">
-                    <p style="margin-top: 20px; color: #666;" id="acceptedFormats">
-                        Accepts: Images, Videos, Audio
-                    </p>
-                </div>
-
-                <div id="previewSection" style="display: none;">
-                    <div class="preview-container">
-                        <img id="previewImage" class="preview-image" style="display: none;">
-                        <video id="previewVideo" class="preview-video" controls style="display: none;"></video>
-                        <audio id="previewAudio" class="preview-audio" controls style="display: none;"></audio>
-                    </div>
-                    
-                    <div id="fileInfo" style="margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 10px;">
-                        <p><strong>File:</strong> <span id="fileName"></span></p>
-                        <p><strong>Size:</strong> <span id="fileSize"></span></p>
-                        <p><strong>Type:</strong> <span id="fileType"></span></p>
-                    </div>
-
-                    <button class="btn" id="analyzeBtn" style="width: 100%; margin-top: 20px;">
-                        🔬 Analyze Media
-                    </button>
-                    <button class="btn" onclick="resetUpload()" style="width: 100%; margin-top: 10px; background: #6c757d;">
-                        🔄 Upload New File
-                    </button>
-                </div>
-
-                <div id="loadingSection" class="loading" style="display: none;">
-                    <div class="spinner"></div>
-                    <h3>Analyzing Media...</h3>
-                    <p id="loadingMessage">Running AI detection algorithms</p>
-                    <div style="margin-top: 20px;">
-                        <div style="background: #e0e0e0; height: 10px; border-radius: 5px; overflow: hidden;">
-                            <div id="progressBar" style="background: #667eea; height: 100%; width: 0%; transition: width 0.3s;"></div>
-                        </div>
-                        <p style="margin-top: 10px; color: #666;"><span id="progressText">0%</span></p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Results Section -->
-            <div class="card results-section" id="resultsSection">
-                <div id="resultHeader" class="result-header">
-                    <h2 id="resultLabel">Analysis Result</h2>
-                    <div class="stats-grid">
-                        <div class="stat-box">
-                            <h3 id="confidenceValue">0%</h3>
-                            <p>Confidence</p>
-                        </div>
-                        <div class="stat-box">
-                            <h3 id="aiPercentage">0%</h3>
-                            <p>AI Generated</p>
-                        </div>
-                        <div class="stat-box">
-                            <h3 id="mediaType">-</h3>
-                            <p>Media Type</p>
-                        </div>
-                    </div>
-                    <div class="confidence-bar">
-                        <div class="confidence-fill" id="confidenceFill">0%</div>
-                    </div>
-                </div>
-
-                <!-- Image-specific results -->
-                <div id="imageResults" style="display: none;">
-                    <h3>📊 Image Analysis</h3>
-                    <div class="info-box">
-                        <strong>Spatial Domain Analysis:</strong> Examining pixel patterns, textures, and facial features
-                    </div>
-                    <div class="info-box">
-                        <strong>Frequency Domain Analysis:</strong> Detecting manipulation artifacts in frequency spectrum
-                    </div>
-                </div>
-
-                <!-- Video-specific results -->
-                <div id="videoResults" style="display: none;">
-                    <h3>🎥 Video Analysis</h3>
-                    
-                    <div id="videoMetadata" class="info-box">
-                        <p><strong>Duration:</strong> <span id="videoDuration">-</span></p>
-                        <p><strong>FPS:</strong> <span id="videoFps">-</span></p>
-                        <p><strong>Frames Analyzed:</strong> <span id="framesAnalyzed">-</span></p>
-                    </div>
-
-                    <h4 style="margin-top: 30px;">📈 Temporal Analysis</h4>
-                    <div class="feature-grid">
-                        <div class="feature-card">
-                            <h4>Consistency Score</h4>
-                            <p style="font-size: 1.5em; color: #667eea;" id="consistencyScore">-</p>
-                        </div>
-                        <div class="feature-card">
-                            <h4>Frame Variance</h4>
-                            <p style="font-size: 1.5em; color: #667eea;" id="frameVariance">-</p>
-                        </div>
-                    </div>
-
-                    <h4 style="margin-top: 30px;">⚠️ Suspicious Segments</h4>
-                    <div id="manipulationSegments" class="segment-list">
-                        <!-- Will be populated dynamically -->
-                    </div>
-
-                    <h4 style="margin-top: 30px;">🎵 Audio Track Analysis</h4>
-                    <div id="videoAudioAnalysis">
-                        <!-- Will be populated dynamically -->
-                    </div>
-                </div>
-
-                <!-- Audio-specific results -->
-                <div id="audioResults" style="display: none;">
-                    <h3>🎵 Audio Analysis</h3>
-                    
-                    <div id="audioMetadata" class="info-box">
-                        <p><strong>Duration:</strong> <span id="audioDuration">-</span></p>
-                        <p><strong>Sample Rate:</strong> <span id="sampleRate">-</span></p>
-                        <p><strong>Speech Segments:</strong> <span id="numSegments">-</span></p>
-                    </div>
-
-                    <h4 style="margin-top: 30px;">🎤 Voice Consistency</h4>
-                    <div class="feature-card" style="text-align: center;">
-                        <h4>Consistency Score</h4>
-                        <p style="font-size: 2em; color: #667eea;" id="voiceConsistency">-</p>
-                        <p id="voiceStatus">-</p>
-                    </div>
-
-                    <h4 style="margin-top: 30px;">📊 Audio Features</h4>
-                    <div id="audioFeatures" class="feature-grid">
-                        <!-- Will be populated dynamically -->
-                    </div>
-
-                    <h4 style="margin-top: 30px;">🗣️ Speech Segments</h4>
-                    <div id="speechSegments" class="segment-list">
-                        <!-- Will be populated dynamically -->
-                    </div>
-                </div>
-
-                <div style="margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 10px;">
-                    <h3 style="margin-bottom: 15px;">ℹ️ Analysis Summary</h3>
-                    <p id="overallAssessment" style="line-height: 1.6; color: #495057;"></p>
-                </div>
-            </div>
-        </div>
+        <button class="btn full" id="analyzeBtn">Analyze</button>
+      </div>
     </div>
 
-    <script>
-        let selectedFile = null;
-        let currentTab = 'image';
-        let progressInterval = null;
+    <!-- Results -->
+    <div class="card" id="resultsCard" style="display:none">
+      <div id="resultHeader" class="result-header">Result</div>
+      <div class="result-body" id="resultBody">
+        <div style="text-align:center;font-weight:700;margin-bottom:8px" id="resultLabel">—</div>
 
-        // Tab switching
-        function switchTab(tab) {
-            currentTab = tab;
-            
-            // Update tab buttons
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            event.target.classList.add('active');
-            
-            // Update upload area
-            const uploadIcon = document.getElementById('uploadIcon');
-            const uploadTitle = document.getElementById('uploadTitle');
-            const acceptedFormats = document.getElementById('acceptedFormats');
-            const fileInput = document.getElementById('fileInput');
-            
-            if (tab === 'image') {
-                uploadIcon.textContent = '📷';
-                uploadTitle.textContent = 'Upload Image';
-                acceptedFormats.textContent = 'Accepts: JPG, PNG, JPEG, GIF, BMP';
-                fileInput.accept = 'image/*';
-            } else if (tab === 'video') {
-                uploadIcon.textContent = '🎥';
-                uploadTitle.textContent = 'Upload Video';
-                acceptedFormats.textContent = 'Accepts: MP4, AVI, MOV, MKV, WebM';
-                fileInput.accept = 'video/*';
-            } else if (tab === 'audio') {
-                uploadIcon.textContent = '🎵';
-                uploadTitle.textContent = 'Upload Audio';
-                acceptedFormats.textContent = 'Accepts: MP3, WAV, OGG, FLAC, M4A';
-                fileInput.accept = 'audio/*';
-            }
-            
-            resetUpload();
-        }
+        <div class="stat-row"><div>Prediction score</div><div id="predScore">—</div></div>
+        <div class="stat-row"><div>Confidence</div><div id="confidence">—</div></div>
+        <div class="stat-row"><div>AI %</div><div id="aiPercent">—</div></div>
+        <div id="extraMeta"></div>
 
-        // File input handler
-        document.getElementById('fileInput').addEventListener('change', function(e) {
-            handleFile(e.target.files[0]);
-        });
+        <div id="segmentsContainer" class="segments"></div>
 
-        // Drag and drop
-        const uploadArea = document.getElementById('uploadArea');
-        
-        uploadArea.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            uploadArea.style.borderColor = '#764ba2';
-        });
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:space-between">
+          <button class="btn" id="reAnalyze">Analyze another</button>
+          <button class="btn" id="downloadReport">Download JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-        uploadArea.addEventListener('dragleave', () => {
-            uploadArea.style.borderColor = '#667eea';
-        });
+<!-- Loading overlay -->
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="loader-box" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div>
+      <div class="loader-text" id="loaderTitle">Analyzing…</div>
+      <div class="subtext" id="loaderSubtitle">Sending file to server and running detection</div>
+    </div>
+  </div>
+</div>
 
-        uploadArea.addEventListener('drop', (e) => {
-            e.preventDefault();
-            uploadArea.style.borderColor = '#667eea';
-            handleFile(e.dataTransfer.files[0]);
-        });
+<!-- Error toast -->
+<div class="toast hidden" id="toast"><strong id="toastMsg">Error</strong></div>
 
-        function handleFile(file) {
-            if (!file) return;
-            
-            selectedFile = file;
-            
-            // Show preview
-            const previewImage = document.getElementById('previewImage');
-            const previewVideo = document.getElementById('previewVideo');
-            const previewAudio = document.getElementById('previewAudio');
-            
-            // Hide all previews
-            previewImage.style.display = 'none';
-            previewVideo.style.display = 'none';
-            previewAudio.style.display = 'none';
-            
-            const fileURL = URL.createObjectURL(file);
-            
-            if (file.type.startsWith('image/')) {
-                previewImage.src = fileURL;
-                previewImage.style.display = 'block';
-            } else if (file.type.startsWith('video/')) {
-                previewVideo.src = fileURL;
-                previewVideo.style.display = 'block';
-            } else if (file.type.startsWith('audio/')) {
-                previewAudio.src = fileURL;
-                previewAudio.style.display = 'block';
-            }
-            
-            // Update file info
-            document.getElementById('fileName').textContent = file.name;
-            document.getElementById('fileSize').textContent = formatFileSize(file.size);
-            document.getElementById('fileType').textContent = file.type || 'Unknown';
-            
-            // Show preview section
-            document.getElementById('uploadArea').style.display = 'none';
-            document.getElementById('previewSection').style.display = 'block';
-            document.getElementById('resultsSection').classList.remove('show');
-        }
+<script>
+/* Configuration must match backend */
+const MAX_FILE_BYTES = 100 * 1024 * 1024; // 100 MB
+const ANALYZE_URL = '/api/analyze'; // matches Flask endpoint
 
-        function formatFileSize(bytes) {
-            if (bytes < 1024) return bytes + ' B';
-            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
-            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-        }
+/* DOM */
+const tabs = document.querySelectorAll('.tab');
+const formatBar = document.getElementById('formatBar');
+const acceptHint = document.getElementById('acceptHint');
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+const chooseBtn = document.getElementById('chooseBtn');
+const previewSection = document.getElementById('previewSection');
+const previewImage = document.getElementById('previewImage');
+const previewVideo = document.getElementById('previewVideo');
+const previewAudio = document.getElementById('previewAudio');
+const previewContainer = document.getElementById('previewContainer');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const overlay = document.getElementById('overlay');
+const loaderTitle = document.getElementById('loaderTitle');
+const loaderSubtitle = document.getElementById('loaderSubtitle');
+const toast = document.getElementById('toast');
+const toastMsg = document.getElementById('toastMsg');
 
-        // Analyze button
-        document.getElementById('analyzeBtn').addEventListener('click', analyzeMedia);
+const resultsCard = document.getElementById('resultsCard');
+const resultHeader = document.getElementById('resultHeader');
+const resultLabel = document.getElementById('resultLabel');
+const predScore = document.getElementById('predScore');
+const confidenceEl = document.getElementById('confidence');
+const aiPercentEl = document.getElementById('aiPercent');
+const extraMeta = document.getElementById('extraMeta');
+const segmentsContainer = document.getElementById('segmentsContainer');
+const reAnalyzeBtn = document.getElementById('reAnalyze');
+const downloadReportBtn = document.getElementById('downloadReport');
 
-        async function analyzeMedia() {
-            if (!selectedFile) return;
+let selectedFile = null;
+let currentType = 'image';
+let lastResultJSON = null;
 
-            // Show loading
-            document.getElementById('previewSection').style.display = 'none';
-            document.getElementById('loadingSection').style.display = 'block';
-            
-            // Simulate progress for user experience
-            simulateProgress();
+/* Allowed extensions mirrors server */
+const IMAGE_EXT = ['png','jpg','jpeg','gif','bmp'];
+const VIDEO_EXT = ['mp4','avi','mov','mkv','webm'];
+const AUDIO_EXT = ['mp3','wav','ogg','flac','m4a'];
 
-            const formData = new FormData();
-            formData.append('file', selectedFile);
+function setTab(type){
+  currentType = type;
+  tabs.forEach(t => t.classList.toggle('active', t.dataset.type === type));
+  if(type === 'image'){
+    formatBar.textContent = 'Images: JPG, PNG, GIF, BMP';
+    fileInput.accept = 'image/*';
+  } else if(type === 'video'){
+    formatBar.textContent = 'Videos: MP4, AVI, MOV, MKV, WEBM';
+    fileInput.accept = 'video/*';
+  } else {
+    formatBar.textContent = 'Audio: MP3, WAV, OGG, FLAC, M4A';
+    fileInput.accept = 'audio/*';
+  }
+  resetPreview();
+}
 
-            try {
-                const response = await fetch('/api/analyze', {
-                    method: 'POST',
-                    body: formData
-                });
+tabs.forEach(t => t.addEventListener('click', ()=> setTab(t.dataset.type)));
 
-                const data = await response.json();
+/* Choose file */
+chooseBtn.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', (e)=>{
+  if(e.target.files && e.target.files[0]) handleNewFile(e.target.files[0]);
+});
 
-                if (data.success) {
-                    displayResults(data.result);
-                } else {
-                    alert('Error: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error analyzing media: ' + error.message);
-            } finally {
-                clearInterval(progressInterval);
-                document.getElementById('loadingSection').style.display = 'none';
-                document.getElementById('previewSection').style.display = 'block';
-            }
-        }
+/* Drag & drop */
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', ()=> uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('dragover');
+  const f = (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) || null;
+  if(f) handleNewFile(f);
+});
 
-        function simulateProgress() {
-            let progress = 0;
-            const messages = [
-                'Preprocessing media...',
-                'Extracting features...',
-                'Running AI models...',
-                'Analyzing patterns...',
-                'Finalizing results...'
-            ];
-            let messageIndex = 0;
-            
-            progressInterval = setInterval(() => {
-                progress += Math.random() * 15;
-                if (progress > 95) progress = 95;
-                
-                document.getElementById('progressBar').style.width = progress + '%';
-                document.getElementById('progressText').textContent = Math.round(progress) + '%';
-                
-                if (progress > (messageIndex + 1) * 20 && messageIndex < messages.length - 1) {
-                    messageIndex++;
-                    document.getElementById('loadingMessage').textContent = messages[messageIndex];
-                }
-            }, 500);
-        }
+/* keyboard accessible drop */
+uploadArea.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter' || e.key === ' ') fileInput.click();
+});
 
-        function displayResults(result) {
-            // Update header
-            const resultHeader = document.getElementById('resultHeader');
-            resultHeader.className = 'result-header ' + (result.is_fake ? 'fake' : 'real');
-            
-            document.getElementById('resultLabel').textContent = result.label;
-            document.getElementById('confidenceValue').textContent = result.confidence.toFixed(1) + '%';
-            document.getElementById('aiPercentage').textContent = result.ai_percentage.toFixed(1) + '%';
-            document.getElementById('mediaType').textContent = result.analysis_type.toUpperCase();
+/* Validate extension helper */
+function getExt(name){ 
+  const parts = name.split('.'); 
+  return parts.length>1 ? parts.pop().toLowerCase() : '';
+}
+function extAllowed(ext, type){
+  if(type==='image') return IMAGE_EXT.includes(ext);
+  if(type==='video') return VIDEO_EXT.includes(ext);
+  if(type==='audio') return AUDIO_EXT.includes(ext);
+  return false;
+}
 
-            // Confidence bar
-            const confidenceFill = document.getElementById('confidenceFill');
-            confidenceFill.style.width = result.confidence + '%';
-            confidenceFill.textContent = result.confidence.toFixed(1) + '%';
+/* File handler */
+function handleNewFile(file){
+  // Basic client-side checks
+  if(file.size > MAX_FILE_BYTES){ showToast('File too large (max 100 MB)'); return; }
+  const ext = getExt(file.name);
+  // If currentType doesn't match extension, still allow but warn; prefer to choose tab automatically
+  if(IMAGE_EXT.includes(ext)) setTab('image');
+  else if(VIDEO_EXT.includes(ext)) setTab('video');
+  else if(AUDIO_EXT.includes(ext)) setTab('audio');
 
-            // Hide all result sections
-            document.getElementById('imageResults').style.display = 'none';
-            document.getElementById('videoResults').style.display = 'none';
-            document.getElementById('audioResults').style.display = 'none';
+  if(!extAllowed(ext, currentType)){
+    // If server supports that extension type, let them proceed with a warning (but we keep strict validation)
+    showToast('Unsupported file extension for selected type');
+    return;
+  }
 
-            // Show relevant results
-            if (result.analysis_type === 'image') {
-                displayImageResults(result);
-            } else if (result.analysis_type === 'video') {
-                displayVideoResults(result);
-            } else if (result.analysis_type === 'audio') {
-                displayAudioResults(result);
-            }
+  selectedFile = file;
+  showPreview(file);
+}
 
-            // Overall assessment
-            const assessment = result.is_fake 
-                ? `This ${result.analysis_type} shows strong indicators of AI generation or manipulation. Confidence level: ${result.confidence.toFixed(1)}%. Multiple detection algorithms flagged this content as potentially synthetic.`
-                : `This ${result.analysis_type} appears to be authentic. Confidence level: ${result.confidence.toFixed(1)}%. Analysis shows natural patterns consistent with genuine content.`;
-            
-            document.getElementById('overallAssessment').textContent = assessment;
+/* Preview */
+function resetPreview(){
+  selectedFile = null;
+  previewSection.style.display = 'none';
+  previewImage.style.display = 'none';
+  previewVideo.style.display = 'none';
+  previewAudio.style.display = 'none';
+  previewImage.src = previewVideo.src = previewAudio.src = '';
+}
 
-            // Show results
-            document.getElementById('resultsSection').classList.add('show');
-        }
+function showPreview(file){
+  previewSection.style.display = 'block';
+  previewImage.style.display = previewVideo.style.display = previewAudio.style.display = 'none';
+  const url = URL.createObjectURL(file);
+  if(file.type.startsWith('image')){
+    previewImage.src = url;
+    previewImage.style.display = 'block';
+  } else if(file.type.startsWith('video')){
+    previewVideo.src = url;
+    previewVideo.style.display = 'block';
+  } else if(file.type.startsWith('audio')){
+    previewAudio.src = url;
+    previewAudio.style.display = 'block';
+  } else {
+    showToast('Cannot preview this file type');
+  }
+}
 
-        function displayImageResults(result) {
-            document.getElementById('imageResults').style.display = 'block';
-        }
+/* Analyze */
+analyzeBtn.addEventListener('click', () => {
+  if(!selectedFile){ showToast('No file selected'); return; }
+  doAnalyze(selectedFile);
+});
 
-        function displayVideoResults(result) {
-            document.getElementById('videoResults').style.display = 'block';
-            
-            // Video metadata
-            if (result.video_metadata) {
-                document.getElementById('videoDuration').textContent = result.video_metadata.duration.toFixed(2) + ' seconds';
-                document.getElementById('videoFps').textContent = result.video_metadata.fps;
-                document.getElementById('framesAnalyzed').textContent = result.video_metadata.analyzed_frames;
-            }
+reAnalyzeBtn.addEventListener('click', ()=>{
+  // reset to upload view
+  resultsCard.style.display = 'none';
+  resetPreview();
+  window.scrollTo({top:0,behavior:'smooth'});
+});
 
-            // Temporal analysis
-            if (result.temporal_analysis) {
-                document.getElementById('consistencyScore').textContent = 
-                    result.temporal_analysis.consistency_score.toFixed(1) + '%';
-                document.getElementById('frameVariance').textContent = 
-                    result.temporal_analysis.prediction_variance.toFixed(3);
-            }
+/* Download JSON */
+downloadReportBtn.addEventListener('click', ()=>{
+  if(!lastResultJSON){ showToast('No result to download'); return; }
+  const blob = new Blob([JSON.stringify(lastResultJSON, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'deepfake_analysis.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
 
-            // Manipulation segments
-            const segmentsDiv = document.getElementById('manipulationSegments');
-            segmentsDiv.innerHTML = '';
-            
-            if (result.manipulation_segments && result.manipulation_segments.length > 0) {
-                result.manipulation_segments.forEach(seg => {
-                    const segDiv = document.createElement('div');
-                    segDiv.className = 'timeline-segment';
-                    segDiv.innerHTML = `
-                        <strong>⚠️ Suspicious Segment</strong><br>
-                        Time: ${seg.start.toFixed(2)}s - ${seg.end.toFixed(2)}s<br>
-                        Severity: ${(seg.severity * 100).toFixed(1)}%
-                    `;
-                    segmentsDiv.appendChild(segDiv);
-                });
-            } else {
-                segmentsDiv.innerHTML = '<p style="color: #51cf66;">✓ No suspicious segments detected</p>';
-            }
+/* Show overlay */
+function showOverlay(title, subtitle){
+  loaderTitle.textContent = title || 'Analyzing…';
+  loaderSubtitle.textContent = subtitle || '';
+  overlay.classList.add('show');
+}
+/* Hide overlay */
+function hideOverlay(){ overlay.classList.remove('show'); }
 
-            // Video audio analysis
-            const audioAnalysisDiv = document.getElementById('videoAudioAnalysis');
-            if (result.audio_analysis && result.audio_analysis.has_audio) {
-                const audio = result.audio_analysis;
-                audioAnalysisDiv.innerHTML = `
-                    <div class="info-box">
-                        <p><strong>Voice Detection:</strong> ${audio.label}</p>
-                        <p><strong>Confidence:</strong> ${audio.confidence.toFixed(1)}%</p>
-                        <p><strong>AI Voice Probability:</strong> ${audio.ai_percentage.toFixed(1)}%</p>
-                    </div>
-                `;
-            } else {
-                audioAnalysisDiv.innerHTML = '<p style="color: #999;">No audio track detected</p>';
-            }
-        }
+/* Toast */
+let toastTimer = null;
+function showToast(message, ms=4000){
+  toastMsg.textContent = message;
+  toast.classList.remove('hidden');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toast.classList.add('hidden'), ms);
+}
 
-        function displayAudioResults(result) {
-            document.getElementById('audioResults').style.display = 'block';
-            
-            // Audio metadata
-            if (result.audio_metadata) {
-                document.getElementById('audioDuration').textContent = 
-                    result.audio_metadata.duration.toFixed(2) + ' seconds';
-                document.getElementById('sampleRate').textContent = 
-                    result.audio_metadata.sample_rate + ' Hz';
-                document.getElementById('numSegments').textContent = 
-                    result.audio_metadata.num_segments;
-            }
+/* Do network analysis */
+async function doAnalyze(file){
+  // Prepare FormData
+  const fd = new FormData();
+  fd.append('file', file);
 
-            // Voice consistency
-            if (result.voice_consistency) {
-                document.getElementById('voiceConsistency').textContent = 
-                    result.voice_consistency.score.toFixed(1) + '%';
-                document.getElementById('voiceStatus').textContent = 
-                    result.voice_consistency.status === 'consistent' ? '✓ Consistent' : '⚠️ Inconsistent';
-            }
+  // UI: show overlay
+  showOverlay('Uploading & Analyzing', 'This may take a few seconds depending on file size');
 
-            // Audio features
-            const featuresDiv = document.getElementById('audioFeatures');
-            featuresDiv.innerHTML = '';
-            
-            if (result.features) {
-                const displayFeatures = {
-                    'spectral_centroid': 'Spectral Centroid',
-                    'spectral_rolloff': 'Spectral Rolloff',
-                    'zero_crossing_rate': 'Zero Crossing Rate',
-                    'tempo': 'Tempo',
-                    'energy': 'Energy'
-                };
-                
-                Object.keys(displayFeatures).forEach(key => {
-                    if (result.features[key]) {
-                        const featureCard = document.createElement('div');
-                        featureCard.className = 'feature-card';
-                        featureCard.innerHTML = `
-                            <h5>${displayFeatures[key]}</h5>
-                            <p style="font-size: 1.3em; color: #667eea;">
-                                ${result.features[key].toFixed(2)}
-                            </p>
-                        `;
-                        featuresDiv.appendChild(featureCard);
-                    }
-                });
-            }
+  try {
+    const resp = await fetch(ANALYZE_URL, { method: 'POST', body: fd });
+    if(!resp.ok){
+      // Attempt to extract message
+      let txt;
+      try { txt = await resp.json(); } catch(e) { txt = {error: await resp.text()}; }
+      hideOverlay();
+      const err = txt.error || 'Server returned an error';
+      showToast(err);
+      return;
+    }
+    const data = await resp.json();
+    hideOverlay();
 
-            // Speech segments
-            const segmentsDiv = document.getElementById('speechSegments');
-            segmentsDiv.innerHTML = '';
-            
-            if (result.speech_segments && result.speech_segments.length > 0) {
-                result.speech_segments.forEach((seg, idx) => {
-                    const segDiv = document.createElement('div');
-                    segDiv.className = 'timeline-segment';
-                    segDiv.style.borderLeftColor = '#51cf66';
-                    segDiv.innerHTML = `
-                        <strong>🗣️ Speech Segment ${idx + 1}</strong><br>
-                        Time: ${seg.start.toFixed(2)}s - ${seg.end.toFixed(2)}s<br>
-                        Duration: ${(seg.end - seg.start).toFixed(2)}s
-                    `;
-                    segmentsDiv.appendChild(segDiv);
-                });
-            } else {
-                segmentsDiv.innerHTML = '<p style="color: #999;">No speech segments detected</p>';
-            }
-        }
+    if(!data || !data.success || !data.result){
+      const err = (data && data.error) || 'Invalid response from server';
+      showToast(err);
+      return;
+    }
 
-        function resetUpload() {
-            selectedFile = null;
-            document.getElementById('uploadArea').style.display = 'block';
-            document.getElementById('previewSection').style.display = 'none';
-            document.getElementById('resultsSection').classList.remove('show');
-            document.getElementById('fileInput').value = '';
-            
-            // Clear previews
-            document.getElementById('previewImage').src = '';
-            document.getElementById('previewVideo').src = '';
-            document.getElementById('previewAudio').src = '';
-        }
-    </script>
+    lastResultJSON = data; // save whole payload
+    renderResult(data.result);
+  } catch(err){
+    hideOverlay();
+    showToast('Network or server error: ' + (err.message || err));
+  }
+}
+
+/* Render result UI using the server response structure
+   Backend returns: { success: True, result: { prediction_score, is_fake, confidence, ai_percentage, label, analysis_type, ... } }
+*/
+function renderResult(res){
+  resultsCard.style.display = 'block';
+  // header
+  const isFake = !!res.is_fake;
+  resultHeader.className = 'result-header ' + (isFake ? 'fake' : 'real');
+  resultHeader.textContent = isFake ? 'Detected: Likely Fake' : 'Detected: Likely Real';
+
+  // label & stats
+  resultLabel.textContent = res.label || (isFake ? 'AI Generated' : 'Real');
+  predScore.textContent = (typeof res.prediction_score === 'number') ? res.prediction_score.toFixed(3) : String(res.prediction_score || '—');
+  confidenceEl.textContent = (typeof res.confidence === 'number') ? res.confidence.toFixed(2) + '%' : (res.confidence || '—');
+  aiPercentEl.textContent = (typeof res.ai_percentage === 'number') ? res.ai_percentage.toFixed(2) + '%' : (res.ai_percentage || '—');
+
+  // extra metadata (video/audio)
+  extraMeta.innerHTML = '';
+  segmentsContainer.innerHTML = '';
+
+  if(res.analysis_type === 'video' && res.video_metadata){
+    const vm = res.video_metadata;
+    const metaHtml = [
+      `<div class="stat-row"><div>Duration</div><div>${(vm.duration||0).toFixed(2)} s</div></div>`,
+      `<div class="stat-row"><div>Frames (total / analyzed)</div><div>${vm.total_frames} / ${vm.analyzed_frames}</div></div>`,
+      `<div class="stat-row"><div>FPS</div><div>${vm.fps}</div></div>`
+    ].join('');
+    extraMeta.innerHTML = metaHtml;
+
+    // temporal analysis summary
+    if(res.temporal_analysis){
+      const ta = res.temporal_analysis;
+      const tempHtml = [
+        `<div class="stat-row"><div>Temporal consistency</div><div>${(ta.consistency_score||0).toFixed(2)}%</div></div>`,
+        `<div class="stat-row"><div>Prediction variance</div><div>${(ta.prediction_variance||0).toFixed(4)}</div></div>`
+      ].join('');
+      extraMeta.innerHTML += tempHtml;
+      // show first few frame predictions
+      if(Array.isArray(ta.frame_predictions)){
+        const list = ta.frame_predictions.slice(0,10).map((v,i)=>`Frame ${i}: ${v.toFixed(3)}`).join('<br>');
+        extraMeta.innerHTML += `<div style="margin-top:8px;font-size:.9rem;color:#444"><strong>Sample predictions:</strong><br>${list}</div>`;
+      }
+    }
+
+    // manipulation segments
+    if(Array.isArray(res.manipulation_segments) && res.manipulation_segments.length){
+      segmentsContainer.innerHTML = '<div style="font-weight:700;margin-bottom:6px">Manipulation segments</div>';
+      res.manipulation_segments.forEach(seg=>{
+        const severity = (seg.severity||0).toFixed(3);
+        const comp = document.createElement('div');
+        comp.className = 'segment';
+        comp.innerHTML = `Start: ${seg.start.toFixed(2)}s — End: ${seg.end.toFixed(2)}s — Severity: ${severity}`;
+        segmentsContainer.appendChild(comp);
+      });
+    }
+    // audio analysis summary if present
+    if(res.audio_analysis){
+      const aa = res.audio_analysis;
+      extraMeta.innerHTML += `<div style="margin-top:10px"><strong>Audio analysis:</strong><div style="font-size:.9rem;color:#444">${aa.message || aa.error || (aa.has_audio===false ? 'No audio track' : 'Audio analyzed')}</div></div>`;
+    }
+  }
+
+  if(res.analysis_type === 'audio'){
+    // audio specific
+    extraMeta.innerHTML = `<div class="stat-row"><div>Analysis type</div><div>Audio</div></div>`;
+  }
+
+  if(res.analysis_type === 'image'){
+    // image specific - show frequency feature if present
+    if(typeof res.freq_features !== 'undefined') {
+      extraMeta.innerHTML = `<div class="stat-row"><div>Freq feature (mean)</div><div>${Number(res.freq_features).toFixed(3)}</div></div>`;
+    }
+  }
+
+  // scroll to results
+  resultsCard.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+/* Initialize defaults */
+setTab('image');
+
+/* Accessibility: hide toast initially */
+toast.classList.add('hidden');
+
+</script>
 </body>
 </html>
-
----
-

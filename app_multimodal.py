@@ -13,6 +13,22 @@ from werkzeug.utils import secure_filename
 from scipy import fftpack
 import json
 from datetime import datetime
+def allowed_file(filename, file_type):
+    """Check if file extension is allowed"""
+    if '.' not in filename:
+        return False
+    
+    ext = filename.rsplit('.', 1)[1].lower()
+    
+    if file_type == 'image':
+        return ext in ALLOWED_IMAGE_EXTENSIONS
+    elif file_type == 'video':
+        return ext in ALLOWED_VIDEO_EXTENSIONS
+    elif file_type == 'audio':
+        return ext in ALLOWED_AUDIO_EXTENSIONS
+    
+    return False
+
 
 app = Flask(__name__)
 CORS(app)
@@ -40,40 +56,26 @@ def load_models():
     global image_model, video_model, audio_model
     
     try:
-        # Try to load trained models
+        # IMAGE MODEL
         if os.path.exists('models/image_model.h5'):
             image_model = keras.models.load_model('models/image_model.h5', compile=False)
             print("✓ Image model loaded")
-        
-        if os.path.exists('models/video_model.h5'):
-            video_model = keras.models.load_model('models/video_model.h5', compile=False)
+
+        # VIDEO MODEL (FIXED NAME)
+        if os.path.exists('models/best_model_v2.h5'):
+            video_model = keras.models.load_model('models/best_model_v2.h5', compile=False)
             print("✓ Video model loaded")
-        
+
+        # AUDIO MODEL
         if os.path.exists('models/audio_model.h5'):
             audio_model = keras.models.load_model('models/audio_model.h5', compile=False)
             print("✓ Audio model loaded")
         
         print("Models loaded successfully!")
+
     except Exception as e:
         print(f"Note: Using demo mode - {e}")
 
-load_models()
-
-def allowed_file(filename, file_type):
-    """Check if file extension is allowed"""
-    if '.' not in filename:
-        return False
-    
-    ext = filename.rsplit('.', 1)[1].lower()
-    
-    if file_type == 'image':
-        return ext in ALLOWED_IMAGE_EXTENSIONS
-    elif file_type == 'video':
-        return ext in ALLOWED_VIDEO_EXTENSIONS
-    elif file_type == 'audio':
-        return ext in ALLOWED_AUDIO_EXTENSIONS
-    
-    return False
 
 # ==========================================
 # IMAGE DETECTION
@@ -277,55 +279,44 @@ def extract_and_analyze_audio(video_path):
 # ==========================================
 
 def analyze_audio(audio_path):
-    """Analyze audio for deepfake/voice cloning"""
-    print(f"Analyzing audio: {audio_path}")
-    
+    """Analyze audio for deepfake using mel-spectrogram (matches your CNN model)."""
     try:
-        # Load audio
-        y, sr = librosa.load(audio_path, sr=22050, duration=30)  # Max 30 seconds
-        
-        # Extract audio features
-        features = extract_audio_features(y, sr)
-        
-        # Predict using model
+        # Load audio (max 3 seconds for consistency with training)
+        y, sr = librosa.load(audio_path, sr=22050, duration=3)
+
+        # Generate mel-spectrogram
+        mel = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=128)
+        mel_db = librosa.power_to_db(mel, ref=np.max)
+
+        # Normalize to 0–1
+        mel_db = (mel_db - mel_db.min()) / (mel_db.max() - mel_db.min())
+
+        # Resize to 128 × 128 × 1 (model input)
+        mel_resized = cv2.resize(mel_db, (128, 128))
+        mel_resized = np.expand_dims(mel_resized, axis=-1)   # (128,128,1)
+        mel_resized = np.expand_dims(mel_resized, axis=0)    # (1,128,128,1)
+
+        # Predict
         if audio_model is not None:
-            # Prepare features for model
-            feature_vector = np.array([list(features.values())])
-            prediction = audio_model.predict(feature_vector, verbose=0)[0][0]
+            prediction = float(audio_model.predict(mel_resized, verbose=0)[0][0])
         else:
-            # Demo mode
-            prediction = np.random.uniform(0.3, 0.75)
-        
+            prediction = np.random.uniform(0.3, 0.8)
+
         is_fake = prediction > 0.5
         confidence = prediction * 100 if is_fake else (1 - prediction) * 100
-        
-        # Analyze speech segments
-        speech_segments = detect_speech_segments(y, sr)
-        
-        # Voice consistency analysis
-        consistency = analyze_voice_consistency(y, sr, speech_segments)
-        
+
         return {
-            'prediction_score': float(prediction),
-            'is_fake': bool(is_fake),
-            'confidence': float(confidence),
-            'ai_percentage': float(prediction * 100),
-            'label': 'AI Generated Voice' if is_fake else 'Real Voice',
-            'analysis_type': 'audio',
-            'has_audio': True,
-            'audio_metadata': {
-                'duration': float(len(y) / sr),
-                'sample_rate': int(sr),
-                'num_segments': len(speech_segments)
-            },
-            'features': features,
-            'voice_consistency': consistency,
-            'speech_segments': speech_segments
-        }
-        
+    "prediction_score": prediction,
+    "is_fake": is_fake,
+    "confidence": confidence,
+    "ai_percentage": prediction * 100,  # << REQUIRED
+    "label": "AI Generated Voice" if is_fake else "Real Voice",
+    "analysis_type": "audio"
+}
+
+
     except Exception as e:
-        print(f"Error analyzing audio: {e}")
-        return {'error': str(e), 'has_audio': False}
+        return {"error": str(e), "has_audio": False}
 
 def extract_audio_features(y, sr):
     """Extract audio features for deepfake detection"""
@@ -544,4 +535,4 @@ if __name__ == '__main__':
     print(f"  Videos: {', '.join(ALLOWED_VIDEO_EXTENSIONS)}")
     print(f"  Audio: {', '.join(ALLOWED_AUDIO_EXTENSIONS)}")
     print("="*70)
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5001)

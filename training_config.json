@@ -1,0 +1,5 @@
+{
+  "data": "DataConfig(num_frames=16, img_size=112, video_limit=200, test_size=0.2, validation_split=0.15, max_workers=8)",
+  "training": "TrainingConfig(batch_size=16, epochs=25, learning_rate=0.0005, dropout_rate=0.4, patience=7)",
+  "model": "ModelConfig(conv_filters=None, lstm_units=None, dense_units=None)"
+}

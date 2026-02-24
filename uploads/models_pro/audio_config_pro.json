@@ -1,0 +1,30 @@
+{
+  "SR": 16000,
+  "DURATION": 3.0,
+  "N_MELS": 128,
+  "N_FFT": 1024,
+  "HOP_LENGTH": 256,
+  "IMG_SIZE": [
+    128,
+    128
+  ],
+  "BATCH_SIZE": 32,
+  "EPOCHS": 100,
+  "LEARNING_RATE": 5e-05,
+  "DROPOUT_RATE": 0.35,
+  "WEIGHT_DECAY": 0.0001,
+  "RANDOM_STATE": 42,
+  "TEST_SIZE": 0.1,
+  "VAL_SIZE": 0.15,
+  "BASE_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/uploads",
+  "REAL_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/dataset/audio/real/Original_audios",
+  "FAKE_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/dataset/audio/fake/Fake_audios",
+  "MODEL_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/uploads/models_pro",
+  "LOGS_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/uploads/logs_pro",
+  "PLOTS_DIR": "/Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/uploads/plots_pro",
+  "USE_EFFICIENTNETV2": true,
+  "FREEZE_BACKBONE_EPOCHS": 10,
+  "LABEL_SMOOTHING": 0.1,
+  "MAX_WORKERS": 8,
+  "CACHE_SIZE": 256
+}

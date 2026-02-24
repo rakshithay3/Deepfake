@@ -1,0 +1,14 @@
+2025-12-12 23:24:42,995 - __main__ - INFO -  Professional Deepfake Detector Training
+2025-12-12 23:24:42,995 - __main__ - INFO - Dataset: /Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/dataset/video
+2025-12-12 23:24:42,996 - __main__ - INFO -  Config: {
+  "data": "DataConfig(num_frames=16, img_size=112, video_limit=200, test_size=0.2, validation_split=0.15, max_workers=8)",
+  "training": "TrainingConfig(batch_size=16, epochs=25, learning_rate=0.0005, dropout_rate=0.4, patience=7)",
+  "model": "ModelConfig(conv_filters=None, lstm_units=None, dense_units=None)"
+}
+2025-12-12 23:32:25,042 - __main__ - INFO -  Professional Deepfake Detector Training
+2025-12-12 23:32:25,042 - __main__ - INFO - Dataset: /Users/rakshithayathiraj/Desktop/Deepfake2/DeepfakeDetection/dataset/video
+2025-12-12 23:32:25,042 - __main__ - INFO -  Config: {
+  "data": "DataConfig(num_frames=16, img_size=112, video_limit=200, test_size=0.2, validation_split=0.15, max_workers=8)",
+  "training": "TrainingConfig(batch_size=16, epochs=25, learning_rate=0.0005, dropout_rate=0.4, patience=7)",
+  "model": "ModelConfig(conv_filters=None, lstm_units=None, dense_units=None)"
+}
